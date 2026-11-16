@@ -72,21 +72,37 @@ function loadSavedGame(): SavedGameState | null {
     const parsed = JSON.parse(raw) as SavedGameState;
     if (
       parsed &&
+      parsed.version === 1 &&
+      ['CAMPAIGN', 'QUICK', 'PASS_AND_PLAY'].includes(parsed.gameMode) &&
+      ['BEGINNER', 'AMATEUR', 'SKILLED', 'GRANDMASTER'].includes(parsed.quickDifficulty) &&
       parsed.board &&
       Array.isArray(parsed.board.points) &&
       parsed.board.points.length === 24 &&
+      parsed.board.points.every((point) =>
+        point && (point.owner === null || point.owner === 'WHITE' || point.owner === 'BLACK') &&
+        Number.isInteger(point.count) && point.count >= 0 &&
+        ((point.count === 0 && point.owner === null) || (point.count > 0 && point.owner !== null))
+      ) &&
       parsed.board.bar &&
       parsed.board.borneOff &&
       typeof parsed.board.bar.WHITE === 'number' &&
       typeof parsed.board.bar.BLACK === 'number' &&
       typeof parsed.board.borneOff.WHITE === 'number' &&
       typeof parsed.board.borneOff.BLACK === 'number' &&
+      [parsed.board.bar.WHITE, parsed.board.bar.BLACK, parsed.board.borneOff.WHITE, parsed.board.borneOff.BLACK]
+        .every((count) => Number.isInteger(count) && count >= 0) &&
+      Array.isArray(parsed.board.lockedHomeHitPoints) &&
+      parsed.board.lockedHomeHitPoints.every((point) => Number.isInteger(point) && point >= 0 && point < 24) &&
+      Array.isArray(parsed.diceRemaining) &&
+      parsed.diceRemaining.every((die) => Number.isInteger(die) && die >= 1 && die <= 6) &&
+      (parsed.dice === null || (Array.isArray(parsed.dice) && parsed.dice.length === 2 && parsed.dice.every((die) => Number.isInteger(die) && die >= 1 && die <= 6))) &&
       parsed.matchScore &&
       typeof parsed.matchScore.WHITE === 'number' &&
       typeof parsed.matchScore.BLACK === 'number' &&
       (parsed.turn === 'WHITE' || parsed.turn === 'BLACK')
     ) {
       const validPhases: GamePhase[] = [
+        'INITIAL_ROLL_FOR_FIRST',
         'WAITING_FOR_ROLL_OR_DAVI',
         'MOVING',
         'AI_THINKING',
