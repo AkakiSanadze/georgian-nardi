@@ -4,7 +4,8 @@ declare const process: { env: Record<string, string | undefined> };
 import { runMatch } from './benchmark';
 import type { Strategy } from './benchmark';
 import { chooseBestMoveSequence as legacyChoose } from './legacyAi';
-import { makeNNEvaluator, searchBestSequence } from './search';
+import { searchBestSequence } from './search';
+import { makeEngineEvaluator } from './evaluate';
 import { NN_WEIGHTS } from './nnWeights';
 import type { AIDifficulty } from './types';
 
@@ -16,7 +17,7 @@ const legacyStrategy = (difficulty: AIDifficulty): Strategy => (board, player, _
 const nnOnePlyStrategy: Strategy = (board, player, _dice, seqs) =>
   searchBestSequence(board, player, seqs, {
     depth: 0,
-    evaluator: makeNNEvaluator(NN_WEIGHTS),
+    evaluator: makeEngineEvaluator(NN_WEIGHTS),
     forbidHitAndHideInHome: false,
   })!.seq;
 
@@ -24,7 +25,7 @@ const nnSearchStrategy: Strategy = (board, player, _dice, seqs) =>
   searchBestSequence(board, player, seqs, {
     depth: 1,
     rootBeam: 8, // smaller beam keeps a 100-game benchmark to a few minutes
-    evaluator: makeNNEvaluator(NN_WEIGHTS),
+    evaluator: makeEngineEvaluator(NN_WEIGHTS),
     forbidHitAndHideInHome: false,
   })!.seq;
 

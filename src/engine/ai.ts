@@ -6,7 +6,8 @@ import {
   serializeBoardState,
 } from './rules';
 import { AIDifficulty, BoardState, DaviState, MatchScore, MoveSequence, Player } from './types';
-import { makeNNEvaluator, searchBestSequence } from './search';
+import { searchBestSequence } from './search';
+import { makeEngineEvaluator } from './evaluate';
 import type { Evaluator } from './search';
 import { NN_WEIGHTS } from './nnWeights';
 
@@ -433,7 +434,7 @@ export interface AIMoveOptions {
 
 let cachedNNEvaluator: Evaluator | null = null;
 const getNNEvaluator = (): Evaluator => {
-  if (!cachedNNEvaluator) cachedNNEvaluator = makeNNEvaluator(NN_WEIGHTS);
+  if (!cachedNNEvaluator) cachedNNEvaluator = makeEngineEvaluator(NN_WEIGHTS);
   return cachedNNEvaluator;
 };
 

@@ -8,7 +8,8 @@ import {
   evaluateBoard,
   shouldAIOfferDavi,
 } from './ai';
-import { makeNNEvaluator, searchBestSequence } from './search';
+import { searchBestSequence } from './search';
+import { makeEngineEvaluator } from './evaluate';
 import { NN_WEIGHTS } from './nnWeights';
 import { BoardState, Player } from './types';
 
@@ -142,7 +143,7 @@ describe('NN engine integration', () => {
     const seqs = generateLegalTurnSequences(board, 'WHITE', [3, 1], false);
     const expected = searchBestSequence(board, 'WHITE', seqs, {
       depth: 0,
-      evaluator: makeNNEvaluator(NN_WEIGHTS),
+      evaluator: makeEngineEvaluator(NN_WEIGHTS),
       forbidHitAndHideInHome: false,
     })!.seq;
     const chosen = chooseBestMoveSequence(board, 'WHITE', seqs, 'GRANDMASTER', undefined, { depth: 0 });
