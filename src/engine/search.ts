@@ -166,8 +166,12 @@ export const searchBestSequence = (
     const key = serializeBoardState(end);
     if (seen.has(key)) continue;
     seen.add(key);
+    // end is the state with the OPPONENT to move, so the turn-correct value for `player`
+    // is minus the evaluator's value for the opponent.
     const staticScore =
-      end.borneOff[player] === 15 ? terminalScore(end, player) : opts.evaluator(end, player);
+      end.borneOff[player] === 15
+        ? terminalScore(end, player)
+        : -opts.evaluator(end, getOpponent(player));
     candidates.push({ seq, end, key, staticScore });
   }
   candidates.sort((a, b) => b.staticScore - a.staticScore);

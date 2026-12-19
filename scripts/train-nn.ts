@@ -1,5 +1,5 @@
-import { writeFileSync } from 'node:fs';
-import { encodeWeightsB64, NNWeights } from '../src/engine/nn';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { decodeWeightsB64, encodeWeightsB64, NNWeights } from '../src/engine/nn';
 import { initWeights, trainNN } from '../src/engine/trainer';
 
 const args = process.argv.slice(2);
@@ -15,11 +15,22 @@ const strArg = (name: string, def: string): string => {
 const games = numArg('games', 1000);
 const hidden = numArg('hidden', 80);
 const seed = numArg('seed', 12345);
-const alpha = numArg('alpha', 0.01);
+const alpha = numArg('alpha', 0.002);
 const lambda = numArg('lambda', 0.7);
 const epsilon = numArg('epsilon', 0.1);
 const checkpointEvery = numArg('checkpoint-every', 5000);
 const out = strArg('out', 'src/engine/nnWeights.ts');
+const resume = args.includes('--resume');
+
+const loadExistingWeights = (): NNWeights | null => {
+  try {
+    const src = readFileSync(out, 'utf8');
+    const m = src.match(/NN_WEIGHTS_B64 = '([^']+)'/);
+    return m ? decodeWeightsB64(m[1]) : null;
+  } catch {
+    return null;
+  }
+};
 
 const writeWeights = (
   weights: NNWeights,
@@ -58,7 +69,7 @@ if (games <= 0) {
     alpha,
     lambda,
     epsilon,
-    weights: initWeights(hidden, seed),
+    weights: (resume ? loadExistingWeights() : null) ?? initWeights(hidden, seed),
     onGameComplete: (done, info, weights) => {
       if (done % Math.max(1, Math.floor(checkpointEvery / 5)) === 0 || done === games) {
         console.log(

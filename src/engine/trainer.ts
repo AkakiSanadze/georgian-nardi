@@ -88,8 +88,12 @@ export const trainNN = (cfg: TrainerConfig): TrainingResult => {
     }
   };
   const applyUpdate = (delta: number) => {
-    const step = cfg.alpha * delta;
-    for (let i = 0; i < flat.length; i++) flat[i] += step * trace[i];
+    const clipped = Math.max(-4, Math.min(4, delta));
+    const step = cfg.alpha * clipped;
+    for (let i = 0; i < flat.length; i++) {
+      const t = Math.max(-4, Math.min(4, trace[i]));
+      flat[i] = Math.max(-6, Math.min(6, flat[i] + step * t));
+    }
   };
 
   let whiteWins = 0;
