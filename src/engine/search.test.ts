@@ -66,7 +66,7 @@ describe('search engine', () => {
     ).toBe(true);
     expect(locked.some((o) => o.seq.moves.some((m) => m.isHomeBoardHit))).toBe(true);
     expect(
-      locked.some((o) => o.seq.moves.some((m, idx) => idx > 0 && o.seq.moves[idx - 1].isHomeBoardHit))
+      locked.some((o) => o.seq.moves.some((_m, idx) => idx > 0 && o.seq.moves[idx - 1].isHomeBoardHit))
     ).toBe(false);
     expect(locked.some((o) => o.seq.moves.length === 2)).toBe(true);
   });

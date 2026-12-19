@@ -4,7 +4,6 @@ import {
   generateLegalTurnSequences,
   getOpponent,
   isKoksiLoss,
-  isRoundWon,
   serializeBoardState,
 } from './rules';
 
