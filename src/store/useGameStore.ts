@@ -32,10 +32,10 @@ import {
   isRoundWon,
 } from '../engine/rules';
 import {
-  chooseBestMoveSequence,
   shouldAIAcceptDavi,
   shouldAIOfferDavi,
 } from '../engine/ai';
+import { requestAIMove } from '../engine/aiClient';
 import { sounds } from '../audio/soundEngine';
 import { haptics } from '../audio/haptics';
 
@@ -899,17 +899,32 @@ export function useGameStore() {
   /**
    * Requests an AI Hint for the current position.
    */
-  const handleRequestHint = () => {
+  const handleRequestHint = async () => {
     if (phase !== 'MOVING' || diceRemaining.length === 0) return;
-    const sequences = generateLegalTurnSequences(
-      board,
-      turn,
-      diceRemaining,
-      !settings.allowHitAndCoverInHome
-    );
-    if (sequences.length === 0) return;
-
-    const best = chooseBestMoveSequence(board, turn, sequences, 'GRANDMASTER');
+    const snapshotBoard = board;
+    const snapshotTurn = turn;
+    const snapshotDice = [...diceRemaining];
+    const hintRes = await requestAIMove({
+      board: snapshotBoard,
+      player: snapshotTurn,
+      dice: snapshotDice,
+      difficulty: 'GRANDMASTER',
+      options: {
+        forbidHitAndHideInHome: !settings.allowHitAndCoverInHome,
+        depth: 1,
+        rootBeam: 12,
+        timeBudgetMs: 600,
+      },
+    });
+    if (!hintRes.sequence || hintRes.noMoves) return;
+    if (
+      stateRef.current.phase !== 'MOVING' ||
+      stateRef.current.board !== snapshotBoard ||
+      stateRef.current.turn !== snapshotTurn
+    ) {
+      return;
+    }
+    const best = hintRes.sequence;
     if (best && best.moves.length > 0) {
       setHintSequence(best);
       // Also select that checker so the user can immediately click the target!
@@ -1258,14 +1273,22 @@ export function useGameStore() {
           }));
         }
 
-        const sequences = generateLegalTurnSequences(
-          currentBInitial,
-          'BLACK',
-          diceArr,
-          !stateRef.current.settings.allowHitAndCoverInHome
-        );
+        const aiResponse = await requestAIMove({
+          board: currentBInitial,
+          player: 'BLACK',
+          dice: diceArr,
+          difficulty: diff,
+          personality,
+          options: {
+            forbidHitAndHideInHome: !stateRef.current.settings.allowHitAndCoverInHome,
+            depth: diff === 'GRANDMASTER' ? 1 : 0,
+            rootBeam: diff === 'GRANDMASTER' ? 12 : 0,
+            timeBudgetMs: diff === 'GRANDMASTER' ? 1200 : 0,
+          },
+        });
+        if (isCancelled) return;
 
-        if (sequences.length === 0) {
+        if (aiResponse.noMoves || !aiResponse.sequence) {
           addLog('⚠️ შავს სვლა არ აქვს!');
           await new Promise((r) => setTimeout(r, 1000));
           if (isCancelled) return;
@@ -1273,14 +1296,7 @@ export function useGameStore() {
           return;
         }
 
-        // Choose best sequence
-        const bestSeq = chooseBestMoveSequence(
-          currentBInitial,
-          'BLACK',
-          sequences,
-          diff,
-          personality
-        );
+        const bestSeq = aiResponse.sequence;
         if (!bestSeq) {
           endTurn(currentBInitial, 'BLACK');
           return;
@@ -1443,14 +1459,24 @@ export function useGameStore() {
             return;
           }
 
-          const sequences = generateLegalTurnSequences(
-            currentBInitial,
-            currentTurn,
-            currentDiceInitial,
-            forbidLock
-          );
+          const autoResponse = await requestAIMove({
+            board: currentBInitial,
+            player: currentTurn,
+            dice: currentDiceInitial,
+            difficulty: 'GRANDMASTER',
+            options: {
+              forbidHitAndHideInHome: forbidLock,
+              depth: 1,
+              rootBeam: 12,
+              timeBudgetMs: 500,
+            },
+          });
+          if (cancelled) {
+            autoPlayRunningRef.current = false;
+            return;
+          }
 
-          if (sequences.length === 0) {
+          if (autoResponse.noMoves || !autoResponse.sequence) {
             addLog('⚠️ სვლა აღარ არის — სვლა გადადის.');
             await new Promise((r) => setTimeout(r, 550));
             autoPlayRunningRef.current = false;
@@ -1459,14 +1485,9 @@ export function useGameStore() {
             return;
           }
 
-          const bestSeq = chooseBestMoveSequence(
-            currentBInitial,
-            currentTurn,
-            sequences,
-            'GRANDMASTER'
-          );
+          const bestSeq = autoResponse.sequence;
 
-          if (!bestSeq || bestSeq.moves.length === 0) {
+          if (bestSeq.moves.length === 0) {
             autoPlayRunningRef.current = false;
             endTurn(currentBInitial, currentTurn);
             return;

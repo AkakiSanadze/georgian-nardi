@@ -1,4 +1,5 @@
 import { applySequence } from './turnUtils';
+import { NN_INPUTS, NNWeights, encodeFeatures, forward } from './nn';
 import { BoardState, MoveSequence, Player } from './types';
 import {
   generateLegalTurnSequences,
@@ -206,5 +207,13 @@ export const searchBestSequence = (
     nodes,
     ms: performance.now() - t0,
     depthCompleted,
+  };
+};
+export const makeNNEvaluator = (weights: NNWeights): Evaluator => {
+  const x = new Float32Array(NN_INPUTS);
+  const hidden = new Float32Array(weights.b1.length);
+  return (board, player) => {
+    encodeFeatures(board, player, x);
+    return forward(weights, x, hidden);
   };
 };

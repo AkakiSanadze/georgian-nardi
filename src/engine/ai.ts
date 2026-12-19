@@ -6,6 +6,9 @@ import {
   serializeBoardState,
 } from './rules';
 import { AIDifficulty, BoardState, DaviState, MatchScore, MoveSequence, Player } from './types';
+import { makeNNEvaluator, searchBestSequence } from './search';
+import type { Evaluator } from './search';
+import { NN_WEIGHTS } from './nnWeights';
 
 // All 21 unique 2-dice rolls with their 36-fraction probabilities
 export const DICE_ROLL_PROBABILITIES: { dice: [number, number]; prob: number }[] = [];
@@ -405,30 +408,33 @@ export const evaluateBoard = (
 };
 
 /**
- * Estimates win probability for `player` based on board heuristic score.
+ * Estimates win probability for `player` from the neural evaluator's equity (logistic mapping).
  */
 export const estimateWinProbability = (
   board: BoardState,
   player: Player,
-  difficulty: AIDifficulty = 'SKILLED'
+  _difficulty: AIDifficulty = 'SKILLED'
 ): number => {
+  if (board.borneOff[player] === 15) return 1;
   const opponent = getOpponent(player);
-  if (isPureRace(board)) {
-    const myPip = calculatePipCount(board, player);
-    const oppPip = calculatePipCount(board, opponent);
-    if (myPip === 0) return 1.0;
-    if (oppPip === 0) return 0.0;
-    const diff = oppPip - myPip;
-    const avg = (myPip + oppPip) / 2;
-    const leadPct = diff / avg;
-    const prob = 1 / (1 + Math.exp(-8.0 * leadPct));
-    return Math.min(0.99, Math.max(0.01, prob));
-  }
-
-  const score = evaluateBoard(board, player, difficulty, 'MASTER');
-  const k = 0.015;
-  const prob = 1 / (1 + Math.exp(-k * score));
+  if (board.borneOff[opponent] === 15) return 0;
+  const equity = getNNEvaluator()(board, player);
+  const prob = 1 / (1 + Math.exp(-1.8 * equity));
   return Math.min(0.99, Math.max(0.01, prob));
+};
+
+export interface AIMoveOptions {
+  forbidHitAndHideInHome?: boolean;
+  timeBudgetMs?: number;
+  depth?: number;
+  rootBeam?: number;
+  replyBeam?: number;
+}
+
+let cachedNNEvaluator: Evaluator | null = null;
+const getNNEvaluator = (): Evaluator => {
+  if (!cachedNNEvaluator) cachedNNEvaluator = makeNNEvaluator(NN_WEIGHTS);
+  return cachedNNEvaluator;
 };
 
 /**
@@ -439,10 +445,24 @@ export const chooseBestMoveSequence = (
   player: Player,
   legalSequences: MoveSequence[],
   difficulty: AIDifficulty,
-  personality?: 'CAUTIOUS' | 'BALANCED' | 'AGGRESSIVE' | 'MASTER'
+  personality?: 'CAUTIOUS' | 'BALANCED' | 'AGGRESSIVE' | 'MASTER',
+  options: AIMoveOptions = {}
 ): MoveSequence | null => {
   if (legalSequences.length === 0) return null;
   if (legalSequences.length === 1) return legalSequences[0];
+
+  if (difficulty === 'SKILLED' || difficulty === 'GRANDMASTER') {
+    const isGM = difficulty === 'GRANDMASTER';
+    const result = searchBestSequence(board, player, legalSequences, {
+      evaluator: getNNEvaluator(),
+      depth: options.depth ?? (isGM ? 1 : 0),
+      rootBeam: options.rootBeam ?? (isGM ? 12 : 0),
+      replyBeam: options.replyBeam,
+      timeBudgetMs: options.timeBudgetMs ?? (isGM ? 1200 : 0),
+      forbidHitAndHideInHome: options.forbidHitAndHideInHome ?? false,
+    });
+    return result ? result.seq : null;
+  }
 
   // Deduplicate sequences that result in the exact same board state for faster AI evaluation
   const uniqueSequences: MoveSequence[] = [];
@@ -461,8 +481,7 @@ export const chooseBestMoveSequence = (
   const candidates = uniqueSequences.length > 0 ? uniqueSequences : legalSequences;
   if (candidates.length === 1) return candidates[0];
 
-  const effectivePersonality =
-    personality || (difficulty === 'GRANDMASTER' ? 'MASTER' : undefined);
+  const effectivePersonality = personality;
 
   // Helper to evaluate board resulting from a sequence
   const evaluateSequenceResult = (seq: MoveSequence): number => {
