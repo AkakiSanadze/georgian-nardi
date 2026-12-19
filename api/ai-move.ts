@@ -1,6 +1,8 @@
-import { chooseBestMoveSequence } from '../src/engine/ai';
+import {
+  chooseBestMoveSequence,
+  generateLegalTurnSequences,
+} from '../lib/engine.bundle.mjs';
 import type { AIMoveOptions } from '../src/engine/ai';
-import { generateLegalTurnSequences } from '../src/engine/rules';
 import type { AIDifficulty, BoardState, Player } from '../src/engine/types';
 
 // Vercel Node function: AI move selection runs here, never in the player's browser.
