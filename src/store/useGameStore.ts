@@ -1281,9 +1281,6 @@ export function useGameStore() {
           personality,
           options: {
             forbidHitAndHideInHome: !stateRef.current.settings.allowHitAndCoverInHome,
-            depth: diff === 'GRANDMASTER' ? 1 : 0,
-            rootBeam: diff === 'GRANDMASTER' ? 12 : 0,
-            timeBudgetMs: diff === 'GRANDMASTER' ? 1200 : 0,
           },
         });
         if (isCancelled) return;

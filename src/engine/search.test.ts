@@ -84,9 +84,11 @@ describe('search engine', () => {
 
   it('picks the opening 5-point (3-1) for both colours with a home-point evaluator', () => {
     const homePointEval = (board: BoardState, player: Player): number => {
-      const five = player === 'WHITE' ? 4 : 19;
-      const pt = board.points[five];
-      return pt.owner === player && pt.count >= 2 ? 1 : 0;
+      const mine = player === 'WHITE' ? 4 : 19;
+      const theirs = player === 'WHITE' ? 19 : 4;
+      const own = board.points[mine];
+      const opp = board.points[theirs];
+      return (own.owner === player && own.count >= 2 ? 1 : 0) - (opp.owner !== player && opp.count >= 2 ? 1 : 0);
     };
     for (const player of ['WHITE', 'BLACK'] as Player[]) {
       const board = createInitialBoard();

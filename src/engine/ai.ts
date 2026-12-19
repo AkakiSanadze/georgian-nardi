@@ -456,10 +456,10 @@ export const chooseBestMoveSequence = (
     const isGM = difficulty === 'GRANDMASTER';
     const result = searchBestSequence(board, player, legalSequences, {
       evaluator: getNNEvaluator(),
-      depth: options.depth ?? (isGM ? 1 : 0),
-      rootBeam: options.rootBeam ?? (isGM ? 12 : 0),
+      depth: options.depth ?? 1,
+      rootBeam: options.rootBeam ?? (isGM ? 16 : 6),
       replyBeam: options.replyBeam,
-      timeBudgetMs: options.timeBudgetMs ?? (isGM ? 1200 : 0),
+      timeBudgetMs: options.timeBudgetMs ?? (isGM ? 1500 : 500),
       forbidHitAndHideInHome: options.forbidHitAndHideInHome ?? false,
     });
     return result ? result.seq : null;
