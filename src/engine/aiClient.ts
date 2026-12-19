@@ -99,7 +99,37 @@ const getWorker = (): WorkerLike | null => {
   return worker;
 };
 
-export const requestAIMove = (req: AIRequest): Promise<AIResponse> => {
+/**
+ * Production build: AI runs server-side on Vercel (api/ai-move.ts), so the player's
+ * machine does no AI search work. Local worker/sync stays as a fallback for dev,
+ * tests and the rare case where the API is unreachable.
+ */
+const requestServerAIMove = async (req: AIRequest): Promise<AIResponse> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch('/api/ai-move', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`AI API HTTP ${res.status}`);
+    const data = (await res.json()) as Partial<AIResponse>;
+    if (!data || typeof data.noMoves !== 'boolean' || !('sequence' in data)) {
+      throw new Error('AI API returned an invalid response');
+    }
+    return {
+      sequence: data.sequence ?? null,
+      noMoves: data.noMoves,
+      ms: typeof data.ms === 'number' ? data.ms : 0,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const requestLocalAIMove = (req: AIRequest): Promise<AIResponse> => {
   const w = getWorker();
   if (!w) return Promise.resolve(runSync(req));
   return new Promise((resolve) => {
@@ -107,4 +137,14 @@ export const requestAIMove = (req: AIRequest): Promise<AIResponse> => {
     pending.set(id, { req, resolve });
     w.postMessage({ id, ...req });
   });
+};
+
+export const requestAIMove = (req: AIRequest): Promise<AIResponse> => {
+  if (import.meta.env?.PROD && typeof fetch === 'function') {
+    return requestServerAIMove(req).catch((err) => {
+      console.warn('Server AI unavailable, using local engine fallback:', err);
+      return requestLocalAIMove(req);
+    });
+  }
+  return requestLocalAIMove(req);
 };
