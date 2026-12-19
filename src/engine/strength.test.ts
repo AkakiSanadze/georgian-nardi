@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+
+declare const process: { env: Record<string, string | undefined> };
 import { runMatch } from './benchmark';
 import type { Strategy } from './benchmark';
 import { chooseBestMoveSequence as legacyChoose } from './legacyAi';
