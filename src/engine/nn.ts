@@ -45,7 +45,8 @@ export const encodeFeatures = (
       if (pt.count >= 1) out[base + 3] = 1;
       if (pt.count >= 2) out[base + 4] = 1;
       if (pt.count >= 3) out[base + 5] = 1;
-      oppPip += pt.count * (rel + 1);
+      // opponent distance is measured in the opponent's own direction
+      oppPip += pt.count * (24 - rel);
     }
   }
   out[144] = Math.min(2, board.bar[player]) / 2;
