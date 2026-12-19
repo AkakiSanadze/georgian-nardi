@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialBoard } from './constants';
 import { generateLegalTurnSequences } from './rules';
-import { chooseBestMoveSequence, isPureRace, evaluateBoard, shouldAIOfferDavi } from './ai';
+import {
+  chooseBestMoveSequence,
+  estimateWinProbability,
+  isPureRace,
+  evaluateBoard,
+  shouldAIOfferDavi,
+} from './ai';
+import { makeNNEvaluator, searchBestSequence } from './search';
+import { NN_WEIGHTS } from './nnWeights';
 import { BoardState, Player } from './types';
 
 describe('AI Decision Engine & Tactical Tests', () => {
@@ -127,3 +135,57 @@ describe('AI Decision Engine & Tactical Tests', () => {
 });
 
 
+
+describe('NN engine integration', () => {
+  it('passes options through to searchBestSequence', () => {
+    const board = createInitialBoard();
+    const seqs = generateLegalTurnSequences(board, 'WHITE', [3, 1], false);
+    const expected = searchBestSequence(board, 'WHITE', seqs, {
+      depth: 0,
+      evaluator: makeNNEvaluator(NN_WEIGHTS),
+      forbidHitAndHideInHome: false,
+    })!.seq;
+    const chosen = chooseBestMoveSequence(board, 'WHITE', seqs, 'GRANDMASTER', undefined, { depth: 0 });
+    expect(chosen).toEqual(expected);
+  });
+
+  it('honours forbidHitAndHideInHome on home hits', () => {
+    const b: BoardState = {
+      points: Array.from({ length: 24 }, () => ({ owner: null as Player | null, count: 0 })),
+      bar: { WHITE: 0, BLACK: 0 },
+      borneOff: { WHITE: 14, BLACK: 14 },
+      lockedHomeHitPoints: [],
+    };
+    b.points[9] = { owner: 'WHITE', count: 1 };
+    b.points[4] = { owner: 'BLACK', count: 1 };
+    const seqs = generateLegalTurnSequences(b, 'WHITE', [5, 1], true);
+    const chosen = chooseBestMoveSequence(b, 'WHITE', seqs, 'GRANDMASTER', undefined, {
+      forbidHitAndHideInHome: true,
+      depth: 0,
+    })!;
+    expect(chosen).not.toBeNull();
+    for (let i = 1; i < chosen.moves.length; i++) {
+      const prev = chosen.moves[i - 1];
+      const cur = chosen.moves[i];
+      expect(prev.isHomeBoardHit && cur.from === prev.to).toBe(false);
+    }
+  });
+
+  it('orders win probability by position advantage', () => {
+    const board = createInitialBoard();
+    const start = estimateWinProbability(board, 'WHITE');
+    expect(start).toBeGreaterThan(0.35);
+    expect(start).toBeLessThan(0.65);
+
+    const ahead: BoardState = {
+      points: Array.from({ length: 24 }, () => ({ owner: null as Player | null, count: 0 })),
+      bar: { WHITE: 0, BLACK: 0 },
+      borneOff: { WHITE: 8, BLACK: 0 },
+      lockedHomeHitPoints: [],
+    };
+    ahead.points[0] = { owner: 'WHITE', count: 7 };
+    ahead.points[23] = { owner: 'BLACK', count: 15 };
+    expect(estimateWinProbability(ahead, 'WHITE')).toBeGreaterThan(0.6);
+    expect(estimateWinProbability(ahead, 'BLACK')).toBeLessThan(0.4);
+  });
+});
